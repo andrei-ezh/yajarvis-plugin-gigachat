@@ -1,7 +1,7 @@
 {
   "id": "gigachat",
   "name": "GigaChat (Сбер)",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "LLM-провайдер GigaChat от Сбера: OAuth 2.0-обёртка (Authorization Key) поверх OpenAI-совместимого chat/completions, с автопереключением моделей при исчерпании лимита.",
   "kind": "lua",
   "main": "main.lua",
@@ -12,7 +12,7 @@
   "permissions": ["network"],
   "network_allow": [
     "ngw.devices.sberbank.ru",
-    "gigachat.devices.sberbank.ru"
+    "api.giga.chat"
   ],
   "settings": [
     {
@@ -20,27 +20,28 @@
       "label": "GigaChat Authorization Key",
       "type": "password",
       "required": true,
-      "hint": "Ключ авторизации из кабинета developers.sberbank.ru (это base64(Client ID:Client Secret)). Подойдёт и готовая строка-ключ"
+      "hint": "Ключ авторизации из кабинета developers.sber.ru/studio (base64(Client ID:Client Secret)). Вставляется одной строкой"
     },
     {
       "key": "gigachat_scope",
       "label": "GigaChat Scope",
       "type": "text",
       "default": "GIGACHAT_API_PERS",
-      "hint": "GIGACHAT_API_PERS (физлицо) или GIGACHAT_API_CORP (юрлицо)"
+      "hint": "GIGACHAT_API_PERS (физлицо), GIGACHAT_API_B2B или GIGACHAT_API_CORP (юрлицо)"
     },
     {
       "key": "gigachat_model",
       "label": "GigaChat модель (по умолчанию)",
       "type": "select",
-      "default": "GigaChat-Pro",
+      "default": "GigaChat-2",
       "hint": "При исчерпании лимита плагин автоматически переключится на следующую модель в списке",
       "options": [
+        "GigaChat-2",
+        "GigaChat-2-Pro",
+        "GigaChat-2-Max",
         "GigaChat-Pro",
         "GigaChat",
-        "GigaChat-Max",
-        "GigaChat-2",
-        "GigaChat-2-Pro"
+        "GigaChat-Max"
       ]
     }
   ]
