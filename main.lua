@@ -7,32 +7,13 @@
 -- плагин пробует следующую модель из списка.
 
 local GIGACHAT_TOKEN = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth"
-local GIGACHAT_CHAT  = "https://gigachat.devices.sberbank.ru/api/v1/chat/completions"
+local GIGACHAT_CHAT  = "https://api.giga.chat/v1/chat/completions"
 
 local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
 -- ============================================================
 -- base64 утилиты
 -- ============================================================
-
-local function base64_encode(raw)
-  local k = (3 - (#raw % 3)) % 3
-  local s = raw .. string.rep("\0", k)
-  local out = {}
-  for i = 1, #s, 3 do
-    local a = string.byte(s, i)
-    local c = string.byte(s, i + 1)
-    local d = string.byte(s, i + 2)
-    local n = (a << 16) + (c << 8) + d
-    out[#out + 1] = string.sub(B64, (n >> 18) + 1, (n >> 18) + 1)
-    out[#out + 1] = string.sub(B64, ((n >> 12) & 63) + 1, ((n >> 12) & 63) + 1)
-    out[#out + 1] = string.sub(B64, ((n >> 6) & 63) + 1, ((n >> 6) & 63) + 1)
-    out[#out + 1] = string.sub(B64, (n & 63) + 1, (n & 63) + 1)
-  end
-  if k == 1 then out[#out] = "=="
-  elseif k == 2 then out[#out] = "=" end
-  return table.concat(out)
-end
 
 local function base64_decode(s)
   s = string.gsub(s, "[^" .. B64 .. "=]", "")
@@ -77,9 +58,7 @@ local function new_request_id()
 end
 
 local function acquire_gigachat_token()
-  -- Authorization Key = base64(Client ID:Client Secret). Декодируем обратно в пару,
-  -- чтобы получить client_id/client_secret для тела запроса.
-  local auth_key = jarvis.settings.gigachat_auth_key or ""
+  local auth_key = string.gsub(jarvis.settings.gigachat_auth_key or "", "%s+", "")
   if auth_key == "" then
     error("Укажите GigaChat Authorization Key в настройках плагина")
   end
@@ -118,15 +97,15 @@ local function acquire_gigachat_token()
     error("GigaChat OAuth: нет access_token: " .. string.sub(resp.body or "", 1, 200))
   end
 
-  -- expires_at (unix, секунды) или expires_in (секунды до истечения). Кэшируем в мс.
-  local expires_at_s = tonumber(data.expires_at)
+  -- expires_at в GigaChat приходит в мс (13 цифр), но на всякий случай поддерживаем и секунды.
+  local expires_at_val = tonumber(data.expires_at)
   local expires_in_s = tonumber(data.expires_in)
-  if expires_at_s and expires_at_s > 0 then
-    gigachat.expires_at = expires_at_s * 1000
+  if expires_at_val and expires_at_val > 0 then
+    gigachat.expires_at = expires_at_val > 1e12 and expires_at_val or (expires_at_val * 1000)
   elseif expires_in_s and expires_in_s > 0 then
     gigachat.expires_at = jarvis.now() + expires_in_s * 1000
   else
-    gigachat.expires_at = jarvis.now() + 1500 * 1000 -- запас: 25 минут
+    gigachat.expires_at = jarvis.now() + 1500 * 1000
   end
   gigachat.token = data.access_token
   return gigachat.token
@@ -146,14 +125,14 @@ end
 
 -- Порядок авто-переключения при исчерпании лимита текущей модели.
 local GIGACHAT_MODEL_FALLBACK = {
-  "GigaChat-Pro",
-  "GigaChat",
-  "GigaChat-Max",
   "GigaChat-2",
   "GigaChat-2-Pro",
+  "GigaChat-2-Max",
+  "GigaChat",
+  "GigaChat-Pro",
+  "GigaChat-Max",
 }
 
--- Признак ошибки лимита / недоступности модели, при котором пробуем следующую.
 local function is_limit_error(resp)
   if resp.status == 429 then
     return true
@@ -172,13 +151,11 @@ end
 local function gigachat_chat(request)
   local token = acquire_gigachat_token()
 
-  -- Выбранная в профиле модель (или из настроек плагина) — первая в очереди.
   local chosen = request.model
   if not chosen or chosen == "" then
-    chosen = jarvis.settings.gigachat_model or "GigaChat-Pro"
+    chosen = jarvis.settings.gigachat_model or "GigaChat-2"
   end
 
-  -- Строим очередь: выбранная первой, затем остальные из списка (без повторов).
   local queue = { chosen }
   local seen = { [chosen] = true }
   for _, m in ipairs(GIGACHAT_MODEL_FALLBACK) do
@@ -202,7 +179,6 @@ local function gigachat_chat(request)
     payload.model = model
 
     local resp = gigachat_chat_once(token, payload)
-    -- 401/403: токен протух -> получаем новый и повторяем эту же модель один раз.
     if (resp.status == 401 or resp.status == 403) and gigachat.token then
       gigachat.token, gigachat.expires_at = nil, 0
       token = acquire_gigachat_token()
@@ -238,7 +214,6 @@ local function gigachat_chat(request)
       end
     else
       last_resp = resp
-      -- Продолжаем цикл только если это ошибка лимита; иначе выходим сразу.
       if not is_limit_error(resp) then
         break
       end
@@ -257,13 +232,13 @@ end
 
 return {
   init = function()
-    local ok = (jarvis.settings.gigachat_auth_key or "") ~= ""
+    local ok = string.gsub(jarvis.settings.gigachat_auth_key or "", "%s+", "") ~= ""
     jarvis.status(ok and "Готов" or "Укажите GigaChat Authorization Key")
   end,
 
   configure = function(settings)
-    gigachat.token, gigachat.expires_at = nil, 0 -- сброс кэша токена при смене ключей
-    local ok = (settings.gigachat_auth_key or "") ~= ""
+    gigachat.token, gigachat.expires_at = nil, 0
+    local ok = string.gsub(settings.gigachat_auth_key or "", "%s+", "") ~= ""
     jarvis.status(ok and "Готов" or "Укажите GigaChat Authorization Key")
   end,
 
