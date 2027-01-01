@@ -21,13 +21,18 @@ README.md     — эта инструкция
 
 ---
 
+
+---
+
 ## Что нужно подготовить заранее
 
 ### GigaChat (Сбер)
-1. Зарегистрируйтесь на [developers.sberbank.ru](https://developers.sberbank.ru/).
-2. В разделе **«GigaChat API»** создайте **ключ авторизации**.
+1. Войдите по Сбер ID в личный кабинет Studio на [developers.sber.ru/studio](https://developers.sber.ru/studio/) (или в [aistudio.giga.chat](https://aistudio.giga.chat/)).
+2. В разделе **«GigaChat API»** создайте проект и получите **ключ авторизации** (`Authorization Key`).
 3. Ключ авторизации — это готовая строка `base64(Client ID:Client Secret)`. Плагин принимает её **целиком** в одно поле `gigachat_auth_key` — отдельно вбивать Client ID и Client Secret не нужно.
-4. Выберите **scope**: `GIGACHAT_API_PERS` (физлицо) или `GIGACHAT_API_CORP` (юрлицо).
+4. Выберите **scope**: `GIGACHAT_API_PERS` (физлицо), `GIGACHAT_API_B2B` или `GIGACHAT_API_CORP` (юрлицо).
+
+> С 25 декабря 2026 года запросы к GigaChat API работают только по новому адресу `https://api.giga.chat` (старый `gigachat.devices.sberbank.ru` отключён). Покупка новых платных пакетов перенесена на Cloud.ru.
 
 ---
 
@@ -65,9 +70,9 @@ README.md     — эта инструкция
 3. В **«Модель»** оставьте пустым (возьмётся из настроек плагина) или укажите конкретную.
 
 ### Поля настроек плагина
-- **GigaChat Authorization Key** — ключ авторизации GigaChat целиком (base64(Client ID:Client Secret)).
-- **GigaChat Scope** — `GIGACHAT_API_PERS` / `GIGACHAT_API_CORP`.
-- **GigaChat модель** — модель по умолчанию (`GigaChat-Pro`). Доступны: `GigaChat`, `GigaChat-Pro`, `GigaChat-Max`, `GigaChat-2`, `GigaChat-2-Pro`.
+- **GigaChat Authorization Key** — ключ авторизации GigaChat целиком (`base64(Client ID:Client Secret)`).
+- **GigaChat Scope** — `GIGACHAT_API_PERS` / `GIGACHAT_API_B2B` / `GIGACHAT_API_CORP`.
+- **GigaChat модель** — модель по умолчанию (`GigaChat-2` или `GigaChat-2-Pro`). Доступны: `GigaChat`, `GigaChat-Pro`, `GigaChat-Max`, `GigaChat-2`, `GigaChat-2-Pro`, `GigaChat-2-Max`.
 
 ---
 
@@ -86,8 +91,9 @@ README.md     — эта инструкция
 | Плагина нет в списке пользовательских | Нет темы `yajarvis-plugin` в About → Topics, или GitHub ещё не проиндексировал репо (подождите, обновите каталог). |
 | «Укажите GigaChat Authorization Key» | Не заполнено поле в настройках плагина. |
 | `Authorization Key GigaChat не похож на base64(Client ID:Client Secret)` | Ключ авторизации вставлен не целиком или с лишними символами (пробелами). |
-| Ошибка Lua в `fetch` при получении токена | Проверьте подключение колонки к сети и доступность `ngw.devices.sberbank.ru` на порту `9443`. |
-| `GigaChat OAuth HTTP 401/403` | Неверный `scope`, либо для этого аккаунта нужен `GIGACHAT_API_CORP`. |
+| Ошибка Lua в `fetch` при получении токена | Проверьте подключение колонки к сети (без VPN) и доступность `ngw.devices.sberbank.ru` на порту `9443`. |
+| Ошибка подключения к API чата | Убедитесь, что в `main.lua` используется новый URL `https://api.giga.chat`, а не отключённый `gigachat.devices.sberbank.ru`. |
+| `GigaChat OAuth HTTP 401/403` | Неверный `scope`, либо для этого аккаунта нужен `GIGACHAT_API_B2B` / `GIGACHAT_API_CORP`. |
 | `GigaChat HTTP 429` | Превышен лимит — плагин переберёт остальные модели, либо повысьте тариф. |
 
 ---
@@ -95,3 +101,4 @@ README.md     — эта инструкция
 ## Лицензия и дисклеймер
 
 Плагин — шаблон/пример интеграции, не входящий в официальную сборку YaJarvis. Работа с GigaChat регулируется условиями Сбера. Ключ хранится только на вашей колонке и отправляется напрямую в API Сбера.
+
